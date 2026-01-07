@@ -1,0 +1,43 @@
+name: Build Multi-Arch Binaries
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.21'
+
+      - name: Build
+        run: |
+          # Если файлов зависимостей нет, создаем их на лету
+          if [ ! -f go.mod ]; then
+            go mod init mqtt-bridge
+          fi
+          
+          # Скачиваем зависимости и генерируем контрольные суммы
+          go mod tidy
+          
+          # Теперь собираем статический бинарник
+          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
+          go build -ldflags="-s -w" -o mqtt-bridge-${{ matrix.goarch }} .
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bridge-${{ matrix.goarch }}
+          path: mqtt-bridge-${{ matrix.goarch }}
